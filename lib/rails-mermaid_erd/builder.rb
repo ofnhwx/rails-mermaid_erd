@@ -44,6 +44,7 @@ class RailsMermaidErd::Builder
 
         defined_model.reflect_on_all_associations(:has_many).each do |reflection|
           reflection_model_name = get_reflection_model_name(reflection)
+          next if reflection_model_name.nil?
 
           reverse_relation = result[:Relations].find { |r|
             if reflection.options[:through]
@@ -72,6 +73,7 @@ class RailsMermaidErd::Builder
 
         defined_model.reflect_on_all_associations(:has_and_belongs_to_many).each do |reflection|
           reflection_model_name = get_reflection_model_name(reflection)
+          next if reflection_model_name.nil?
 
           reverse_relation = result[:Relations].find { |r| r[:RightModelName] == model[:ModelName] && r[:LeftModelName] == reflection_model_name }
           if reverse_relation
@@ -90,6 +92,7 @@ class RailsMermaidErd::Builder
 
         defined_model.reflect_on_all_associations(:belongs_to).each do |reflection|
           reflection_model_name = get_reflection_model_name(reflection)
+          next if reflection_model_name.nil?
 
           reverse_relation = result[:Relations].find { |r| r[:RightModelName] == model[:ModelName] && r[:LeftModelName] == reflection_model_name }
           if reverse_relation
@@ -116,6 +119,7 @@ class RailsMermaidErd::Builder
 
         defined_model.reflect_on_all_associations(:has_one).each do |reflection|
           reflection_model_name = get_reflection_model_name(reflection)
+          next if reflection_model_name.nil?
 
           reverse_relation = result[:Relations].find { |r|
             if reflection.options[:through]
@@ -152,11 +156,19 @@ class RailsMermaidErd::Builder
       if reflection.options[:class_name]
         reflection.options[:class_name].to_s.classify
       elsif reflection.options[:through]
+        source_reflection = reflection.send(:source_reflection)
+
         if reflection.options[:source]
           reflection.options[:source].to_s.classify
+        elsif source_reflection&.class_name
+          source_reflection.class_name
         else
-          reflection.class_name
+          # Return nil for polymorphic has_many :through associations
+          nil
         end
+      elsif reflection.polymorphic?
+        # Return nil for polymorphic belongs_to associations
+        nil
       else
         reflection.class_name
       end
